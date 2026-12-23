@@ -41,6 +41,11 @@
           <button class="btn" id="reset" type="button">Recenter</button>
         </div>
         <button class="btn" id="save" type="button">Save Cropped Image</button>
+
+        <div class="field" id="recentWrap" hidden><span>Recent Images</span>
+          <div class="recent" id="recent" role="group" aria-label="Recent images"></div>
+          <small>Your last 5, each with its own edit history. Saved only in this browser.</small>
+        </div>
       </div>
 
       <div class="controls-side">
@@ -97,6 +102,12 @@
 
   <section class="preview-col" aria-label="Previews">
     <div class="toolbar">
+      <div class="seg platforms" id="platform" role="group" aria-label="Platform">
+        <button type="button" data-v="all">All</button>
+        <button type="button" data-v="instagram">Instagram</button>
+        <button type="button" data-v="discord">Discord</button>
+        <button type="button" data-v="x">X</button>
+      </div>
       <div class="seg" id="mode" role="group" aria-label="Preview appearance">
         <button type="button" data-v="light">Light</button>
         <button type="button" data-v="dark">Dark</button>
@@ -107,7 +118,7 @@
 
     <div class="stage" id="stage" data-mode="dark">
       <div class="mocks">
-        <div class="mock">
+        <div class="mock" data-platform="instagram">
           <p class="mock-label">Instagram Activity</p>
           <div class="panel ig">
             <div class="ig-tray">
@@ -129,24 +140,81 @@
           </div>
         </div>
 
+        <div class="mock" data-platform="instagram">
+          <div class="mock-head">
+            <p class="mock-label">Instagram DMs</p>
+            <div class="mtabs" role="tablist" aria-label="Instagram DMs preview">
+              <button type="button" role="tab" aria-selected="true" data-tab="chat">Chat</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="inbox">Inbox</button>
+            </div>
+          </div>
+          <div class="panel ig">
+           <div data-pane="chat">
+            <div class="igd-bar">
+              <svg class="ic" style="--s:22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <img data-av class="av r-circle" style="--s:32px" alt="">
+              <div class="igd-who"><b data-name></b><span data-handle></span></div>
+              <svg class="ic" style="--s:22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l1.5 4.5L8 10.5a12 12 0 0 0 5.5 5.5l2-2.5L20 15v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              <svg class="ic" style="--s:24px" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 10.5l6-3v9l-6-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="igd-intro">
+              <img data-av class="av r-circle" style="--s:96px" alt="">
+              <b data-name></b>
+              <span class="igd-sub"><span data-handle></span> · Instagram</span>
+              <span class="igd-view">View profile</span>
+            </div>
+            <div class="igd-chat">
+              <p class="igd-time">Today 10:42 AM</p>
+              <p class="igd-b out">love the new profile pic!</p>
+              <div class="igd-in">
+                <img data-av class="av r-circle" style="--s:28px" alt="">
+                <div>
+                  <p class="igd-b">thank you!!</p>
+                  <p class="igd-b">took forever to get the crop right 😅</p>
+                </div>
+              </div>
+              <p class="igd-b out">worth it, looks great</p>
+              <p class="igd-seen">Seen</p>
+            </div>
+            <div class="igd-input">Message...</div>
+           </div>
+           <div data-pane="inbox" hidden>
+            <p class="ig-h">Messages</p>
+            <div class="igd-row unread">
+              <span class="igd-av"><img data-av class="av r-circle" style="--s:56px" alt=""><span class="igd-on" role="img" aria-label="Active now"></span></span>
+              <div class="igd-who"><b data-name></b><span>Sent you a reel · 2m</span></div>
+              <span class="igd-dot" role="img" aria-label="Unread"></span>
+            </div>
+            <div class="igd-row">
+              <span class="def def-person def-ig" style="--s:56px" role="img" aria-label="Jane Doe"></span>
+              <div class="igd-who"><b>Jane Doe</b><span>see you there! · 1h</span></div>
+            </div>
+            <div class="igd-row">
+              <span class="def def-person def-ig" style="--s:56px" role="img" aria-label="John Doe"></span>
+              <div class="igd-who"><b>John Doe</b><span>Liked a message · 5h</span></div>
+            </div>
+           </div>
+          </div>
+        </div>
+
         <div class="mock">
           <p class="mock-label">Phone Notifications</p>
           <div class="panel wall">
-            <div class="notif">
+            <div class="notif" data-platform="instagram">
               <span class="badged"><img data-av class="av r-circle" style="--s:40px" alt=""><span class="app ig-app"></span></span>
               <div class="n-body">
                 <div class="n-top"><strong data-handle></strong><span>now</span></div>
                 <div class="n-text">Sent you a reel</div>
               </div>
             </div>
-            <div class="notif">
+            <div class="notif" data-platform="discord">
               <span class="badged"><img data-av class="av r-circle" style="--s:40px" alt=""><span class="app dc-app"></span></span>
               <div class="n-body">
                 <div class="n-top"><strong data-name></strong><span>2m ago</span></div>
                 <div class="n-text">#general: anyone up for ranked tonight?</div>
               </div>
             </div>
-            <div class="notif">
+            <div class="notif" data-platform="x">
               <span class="badged"><img data-av class="av r-circle" style="--s:40px" alt=""><span class="app x-app"></span></span>
               <div class="n-body">
                 <div class="n-top"><strong data-name></strong><span>1h ago</span></div>
@@ -156,7 +224,7 @@
           </div>
         </div>
 
-        <div class="mock">
+        <div class="mock" data-platform="instagram">
           <p class="mock-label">Instagram Profile</p>
           <div class="panel ig">
             <div class="igp-bar">
@@ -191,7 +259,7 @@
           </div>
         </div>
 
-        <div class="mock">
+        <div class="mock" data-platform="discord">
           <div class="mock-head">
             <p class="mock-label">Discord</p>
             <div class="mtabs" role="tablist" aria-label="Discord preview">
@@ -235,7 +303,7 @@
           </div>
         </div>
 
-        <div class="mock">
+        <div class="mock" data-platform="x">
           <div class="mock-head">
             <p class="mock-label">X</p>
             <div class="mtabs" role="tablist" aria-label="X preview">

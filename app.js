@@ -9,7 +9,7 @@
   try { localStorage.removeItem('avatar-check:prefs'); } catch(e){}
 
   const st = { img:null, w:0, h:0, z:1, px:0, py:0, shape:'circle', fill:'none', custom:'#2F5BEA',
-               name:'Username', handle:'username', bio:'Your bio goes here ✨', mode:'dark', gray:false, square:false, grid:false, view:'preview' };
+               name:'Username', handle:'username', bio:'Your bio goes here ✨', mode:'dark', gray:false, square:false, grid:false, view:'preview', platform:'all' };
 
   const SIZES = [[16,'Browser tab'],[20,'Mentions'],[24,'Reactions'],[32,'Comments'],
                  [40,'Chat headers'],[48,'Notifications'],[64,'Contact cards'],[96,'Profile header'],[160,'Profile page']];
@@ -101,45 +101,147 @@
     saveT = setTimeout(() => {
       try {
         localStorage.setItem(KEY_PREFS, JSON.stringify({
-          z:st.z, fx: st.w ? st.px/st.w : .5, fy: st.h ? st.py/st.h : .5,
-          shape:st.shape, fill:st.fill, custom:st.custom, name:st.name, handle:st.handle, bio:st.bio, mode:st.mode, gray:st.gray, square:st.square, grid:st.grid, view:st.view }));
+          shape:st.shape, fill:st.fill, custom:st.custom, name:st.name, handle:st.handle, bio:st.bio, mode:st.mode, gray:st.gray, square:st.square, grid:st.grid, view:st.view, platform:st.platform }));
       } catch(e){}
     }, 300);
   }
-  function persistImage(im){
-    try {
-      const max = 1024, r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
-      const c = document.createElement('canvas');
-      c.width = Math.round(im.naturalWidth*r); c.height = Math.round(im.naturalHeight*r);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      try { localStorage.setItem(KEY_IMG, c.toDataURL('image/png')); }
-      catch(e){ localStorage.setItem(KEY_IMG, c.toDataURL('image/jpeg', .88)); }
-    } catch(e){}
+
+  // Recent images live in IndexedDB because five photos won't fit in localStorage.
+  // 'items' holds the light part (thumbnail, edit history), 'blobs' the original files, so saving an edit never rewrites a photo.
+  const RECENT_MAX = 5;
+  const items = [];             // { id, name, size, added, used, thumb, hist }
+  const unsaved = new Map();    // id -> Blob, for images the browser refused to store
+  let cur = null;               // the open item, or null for the sample
+  const dbReady = new Promise((res, rej) => {
+    const r = indexedDB.open('avatar-check', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath:'id' }); r.result.createObjectStore('blobs'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  async function tx(mode, fn){
+    const db = await dbReady;
+    return new Promise((res, rej) => {
+      const t = db.transaction(['items', 'blobs'], mode);
+      const q = fn(t.objectStore('items'), t.objectStore('blobs'));
+      t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => rej(t.error);
+    });
+  }
+  const getBlob = async it => unsaved.get(it.id) || tx('readonly', (i, b) => b.get(it.id));
+  function dropItem(it){
+    items.splice(items.indexOf(it), 1); unsaved.delete(it.id);
+    tx('readwrite', (i, b) => { i.delete(it.id); b.delete(it.id); }).catch(() => {});
+  }
+  function trimItems(){
+    while (items.length > RECENT_MAX)
+      dropItem(items.filter(i => i !== cur).reduce((a, b) => a.used < b.used ? a : b));
+  }
+  function saveCur(){
+    if (!cur) return;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    drawImg(c.getContext('2d'), 128, 128);
+    cur.thumb = c.toDataURL('image/png');
+    renderRecent();
+    const it = cur;
+    if (!unsaved.has(it.id)) tx('readwrite', i => { i.put(it); }).catch(() => {});
+  }
+  function renderRecent(){
+    $('#recentWrap').hidden = !items.length;
+    // Fixed newest-first order, so thumbnails don't jump around as you switch
+    const sorted = [...items].sort((a, b) => b.added - a.added);
+    const box = $('#recent');
+    while (box.children.length > sorted.length) box.lastChild.remove();
+    sorted.forEach((it, n) => {
+      let b = box.children[n];
+      if (!b){ b = document.createElement('button'); b.type = 'button'; b.append(new Image()); b.firstChild.alt = ''; box.append(b); }
+      b.dataset.id = it.id; b.title = it.name;
+      b.setAttribute('aria-label', `Open recent image ${n + 1}: ${it.name}`);
+      if (it === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      if (b.firstChild.src !== it.thumb) b.firstChild.src = it.thumb;
+    });
   }
 
   // ---------- loading ----------
   function showErr(msg){ const e = $('#err'); e.textContent = msg; e.hidden = !msg; }
-  function loadSrc(src, opts = {}){
-    const im = new Image();
-    im.onload = () => {
-      st.img = im; st.w = im.naturalWidth; st.h = im.naturalHeight;
-      if (opts.fx != null){ st.px = opts.fx*st.w; st.py = opts.fy*st.h; }
-      else { st.z = 1; st.px = st.w/2; st.py = st.h/2; }
-      clampPos(); syncZoom();
-      if (opts.persist) persistImage(im);
-      if (opts.user) $('#hint').textContent = 'Drag to reposition. Pinch or scroll to zoom.';
-      showErr('');
-      resetHist(opts.user ? 'New Image' : 'Start');
-      update();
-    };
-    im.onerror = () => showErr("That file couldn't be opened. Try a JPG, PNG or WebP.");
-    im.src = src;
+  let loadSeq = 0, imgUrl = null; // loadSeq: only the latest request to open an image wins
+  function decode(blob){
+    return new Promise((res, rej) => {
+      const im = new Image(), url = URL.createObjectURL(blob);
+      im.onload = () => res({ im, url });
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode')); };
+      im.src = url;
+    });
   }
-  function useFile(f){
+  // Puts a decoded image in the editor: with its saved history if it has one, otherwise with a fresh one
+  function show({ im, url }, it, label, pos){
+    flushPending(); // finish saving the outgoing image's last edit first
+    if (imgUrl) URL.revokeObjectURL(imgUrl);
+    imgUrl = url; cur = it;
+    st.img = im; st.w = im.naturalWidth; st.h = im.naturalHeight;
+    if (it) $('#hint').textContent = 'Drag to reposition. Pinch or scroll to zoom.';
+    showErr('');
+    if (it?.hist?.list.length){
+      hist = it.hist; applySnap(hist.list[hist.i].s); renderHist(); saveCur();
+    } else {
+      st.z = pos?.z || 1; st.px = (pos?.fx ?? .5) * st.w; st.py = (pos?.fy ?? .5) * st.h;
+      clampPos(); syncZoom(); resetHist(label); update();
+    }
+  }
+  async function addItem(blob, name, label, seq, pos){
+    let d;
+    try { d = await decode(blob); }
+    catch(e){ if (seq === loadSeq) showErr("That file couldn't be opened. Try a JPG, PNG or WebP."); return false; }
+    if (seq !== loadSeq){ URL.revokeObjectURL(d.url); return false; }
+    const now = Date.now();
+    const it = { id:`${now}-${Math.random().toString(36).slice(2)}`, name, size:blob.size, added:now, used:now, thumb:'', hist:null };
+    items.push(it); unsaved.set(it.id, blob);
+    show(d, it, label, pos);
+    trimItems(); renderRecent();
+    try {
+      await tx('readwrite', (i, b) => { i.put(it); b.put(blob, it.id); });
+      unsaved.delete(it.id);
+      if (it === cur) saveCur(); // catches edits made while the photo was being stored
+      return true;
+    } catch(e){
+      if (it === cur) showErr("Your browser couldn't store this image, so it'll be gone after a reload.");
+      return false;
+    }
+  }
+  async function openItem(it, seq = ++loadSeq){
+    if (it === cur) return showErr('');
+    let d;
+    try { d = await decode(await getBlob(it)); }
+    catch(e){
+      if (seq === loadSeq) showErr("That image couldn't be reopened. Choose it again to keep editing.");
+      return;
+    }
+    if (seq !== loadSeq) return URL.revokeObjectURL(d.url);
+    it.used = Date.now();
+    show(d, it);
+  }
+  // Choosing a file that's already in the list goes back to it, edits included
+  async function findSame(f){
+    const near = items.filter(i => i.size === f.size); if (!near.length) return;
+    const a = new Uint8Array(await f.arrayBuffer());
+    for (const it of near){
+      try {
+        const b = new Uint8Array(await (await getBlob(it)).arrayBuffer());
+        if (a.every((v, n) => v === b[n])) return it;
+      } catch(e){}
+    }
+  }
+  async function useFile(f){
     if (!f) return;
     if (f.type && !f.type.startsWith('image/')) return showErr('That file isn’t an image. Choose a JPG, PNG or WebP.');
-    loadSrc(URL.createObjectURL(f), { persist:true, user:true });
+    const seq = ++loadSeq;
+    await itemsReady;
+    const same = await findSame(f).catch(() => null);
+    if (seq !== loadSeq) return;
+    if (same) return openItem(same, seq);
+    addItem(f, f.name || 'Pasted image', 'New Image', seq);
   }
+  $('#recent').addEventListener('click', e => {
+    const b = e.target.closest('button'), it = b && items.find(i => i.id === b.dataset.id);
+    if (it) openItem(it);
+  });
   function sample(){
     const c = document.createElement('canvas'); c.width = c.height = 800;
     const g = c.getContext('2d');
@@ -188,8 +290,14 @@
   ed.addEventListener('pointerup', end); ed.addEventListener('pointercancel', end);
 
   // Wheel and key presses come in bursts, so they're saved as one history step once they settle
-  let settleT = 0;
-  const recordSoon = label => { clearTimeout(settleT); settleT = setTimeout(() => record(label()), 400); };
+  let settleT = 0, pending = null;
+  const recordSoon = label => { clearTimeout(settleT); pending = label; settleT = setTimeout(flushPending, 400); };
+  function flushPending(){
+    clearTimeout(settleT);
+    const label = pending; pending = null;
+    if (label) record(label());
+  }
+  window.addEventListener('pagehide', flushPending);
   ed.addEventListener('wheel', e => {
     e.preventDefault(); setZoom(st.z * Math.exp(-e.deltaY * 0.002)); recordSoon(zoomLabel);
   }, {passive:false});
@@ -264,12 +372,22 @@
   }
   $('#bio').addEventListener('input', e => { st.bio = e.target.value; syncBio(); savePrefs(); });
 
-  // Card tabs (Discord Chat/Profile, X Notifications/Profile): each switches panes inside its own card
+  // Card tabs (e.g. Discord Chat/Profile, Instagram DMs Chat/Inbox): each switches panes inside its own card
   $('#stage').addEventListener('click', e => {
     const tab = e.target.closest('.mtabs button'); if (!tab) return;
     const card = tab.closest('.mock');
     card.querySelectorAll('.mtabs button').forEach(b => b.setAttribute('aria-selected', b === tab));
     card.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== tab.dataset.tab);
+  });
+
+  // Platform filter: untagged cards (Real Sizes, Phone Notifications) always stay; each phone notification is tagged itself
+  function syncPlatform(){
+    syncSeg('platform', st.platform);
+    $$('#stage [data-platform]').forEach(n => n.hidden = st.platform !== 'all' && n.dataset.platform !== st.platform);
+  }
+  $('#platform').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    st.platform = b.dataset.v; syncPlatform(); savePrefs();
   });
 
   $('#mode').addEventListener('click', e => {
@@ -315,27 +433,36 @@
   $('#grid').addEventListener('change', e => { st.grid = e.target.checked; drawEditor(); savePrefs(); });
 
   // ---------- history ----------
-  // Each step snapshots everything that changes the cropped image; a new image starts a fresh history
-  const hist = { list:[], i:-1 }, HIST_MAX = 60;
+  // Each step snapshots everything that changes the cropped image; each image keeps its own history
+  let hist = { list:[], i:-1 };
+  const HIST_MAX = 60;
   const snap = () => ({ z:st.z, px:st.px, py:st.py, shape:st.shape, fill:st.fill, custom:st.custom, square:st.square });
   const same = (a, b) => Object.keys(a).every(k => a[k] === b[k]);
   function record(label){
-    const s = snap(), cur = hist.list[hist.i];
-    if (cur && same(cur.s, s)) return;
+    const s = snap(), last = hist.list[hist.i];
+    if (last && same(last.s, s)) return;
     hist.list.splice(hist.i + 1);
     hist.list.push({ label, s });
     if (hist.list.length > HIST_MAX) hist.list.shift();
     hist.i = hist.list.length - 1;
-    renderHist();
+    renderHist(); saveCur();
   }
-  function resetHist(label){ hist.list = []; hist.i = -1; record(label); }
-  function goTo(i){
-    if (i < 0 || i >= hist.list.length || i === hist.i) return;
-    clearTimeout(settleT);
-    hist.i = i; Object.assign(st, hist.list[i].s);
+  function resetHist(label){
+    hist = { list:[], i:-1 };
+    if (cur) cur.hist = hist;
+    record(label);
+  }
+  function applySnap(s){
+    Object.assign(st, s); clampPos();
     syncZoom(); syncSeg('shape', st.shape); $('#custom').value = st.custom; syncFill();
     $('#square').checked = st.square; syncSquare();
-    update(); renderHist();
+    update();
+  }
+  function goTo(i){
+    if (i < 0 || i >= hist.list.length || i === hist.i) return;
+    clearTimeout(settleT); pending = null;
+    hist.i = i; applySnap(hist.list[i].s);
+    renderHist(); saveCur();
   }
   function renderHist(){
     const L = $('#hist');
@@ -344,8 +471,8 @@
       `<li${i > hist.i ? ' class="future"' : ''}><button type="button" data-i="${i}"${i === hist.i ? ' aria-current="step"' : ''}>${i + 1}. ${h.label}</button></li>`).reverse().join('');
     $('#undo').disabled = hist.i <= 0;
     $('#redo').disabled = hist.i >= hist.list.length - 1;
-    const cur = L.querySelector('[aria-current]');
-    if (cur) L.scrollTop = cur.parentElement.offsetTop - L.clientHeight / 2;
+    const now = L.querySelector('[aria-current]');
+    if (now) L.scrollTop = now.parentElement.offsetTop - L.clientHeight / 2;
   }
   $('#hist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) goTo(+b.dataset.i); });
   $('#undo').addEventListener('click', () => goTo(hist.i - 1));
@@ -376,25 +503,37 @@
   let prefs = null, savedImg = null;
   try { prefs = JSON.parse(localStorage.getItem(KEY_PREFS) || 'null'); savedImg = localStorage.getItem(KEY_IMG); } catch(e){}
   if (prefs) Object.assign(st, {
-    z: prefs.z || 1, shape: prefs.shape || 'circle', fill: prefs.fill || 'none', custom: prefs.custom || st.custom,
+    shape: prefs.shape || 'circle', fill: prefs.fill || 'none', custom: prefs.custom || st.custom,
     name: typeof prefs.name === 'string' ? prefs.name : st.name,
     handle: typeof prefs.handle === 'string' ? prefs.handle : st.handle,
-    bio: typeof prefs.bio === 'string' ? prefs.bio : st.bio, mode: prefs.mode || 'dark', gray: !!prefs.gray, square: !!prefs.square, grid: !!prefs.grid, view: prefs.view === 'crop' ? 'crop' : 'preview' });
+    bio: typeof prefs.bio === 'string' ? prefs.bio : st.bio, mode: prefs.mode || 'dark', gray: !!prefs.gray, square: !!prefs.square, grid: !!prefs.grid, view: prefs.view === 'crop' ? 'crop' : 'preview',
+    platform: ['instagram','discord','x'].includes(prefs.platform) ? prefs.platform : 'all' });
 
   $('#name').value = st.name; $('#handle').value = st.handle; syncName();
   $('#bio').value = st.bio; syncBio();
   syncSeg('shape', st.shape); $('#ladder').dataset.shape = st.shape;
   syncSeg('mode', st.mode); $('#stage').dataset.mode = st.mode;
-  syncView();
+  syncView(); syncPlatform();
   $('#gray').checked = st.gray; $('#stage').classList.toggle('gray', st.gray);
   $('#square').checked = st.square; syncSquare();
   $('#grid').checked = st.grid;
   $('#custom').value = st.custom; syncFill();
 
-  if (savedImg){
-    $('#hint').textContent = 'Drag to reposition. Pinch or scroll to zoom.';
-    loadSrc(savedImg, { fx: prefs?.fx ?? .5, fy: prefs?.fy ?? .5 });
-  } else {
-    loadSrc(sample());
-  }
+  const itemsReady = tx('readonly', i => i.getAll())
+    .then(list => { items.push(...list); trimItems(); renderRecent(); }).catch(() => {});
+  (async () => {
+    const seq = ++loadSeq;
+    await itemsReady;
+    if (seq !== loadSeq) return;
+    if (savedImg){
+      // Older versions kept one image in localStorage: move it over, and only then delete the old copy
+      const blob = await fetch(savedImg).then(r => r.blob()).catch(() => null);
+      if (seq !== loadSeq) return;
+      if (blob && await addItem(blob, 'Saved image', 'Start', seq, prefs)) try { localStorage.removeItem(KEY_IMG); } catch(e){}
+    } else if (items.length) await openItem(items.reduce((a, b) => a.used > b.used ? a : b), seq);
+    if (!st.img && seq === loadSeq){
+      const d = await decode(await (await fetch(sample())).blob());
+      if (seq === loadSeq) show(d, null, 'Start');
+    }
+  })();
 })();
