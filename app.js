@@ -372,6 +372,49 @@
   }
   $('#bio').addEventListener('input', e => { st.bio = e.target.value; syncBio(); savePrefs(); });
 
+  // Sample messages. Each row is one conversation, so replies always fit; data-t="group.n" in the HTML picks the nth text
+  const TEXTS = {
+    dm: [
+      ['love the new profile pic!', 'thank you!!', 'took forever to get the crop right 😅', 'worth it, looks great'],
+      ['are we still on for saturday?', 'yes!!', 'I found a new coffee place we should try', 'perfect, send me the address'],
+      ['how was the concert??', 'SO good', "I'll send you the videos when I'm home", 'please do, so jealous'],
+      ['did you get home ok?', 'yep, just walked in', 'thanks for dinner, that was so fun', 'anytime! same place next month'],
+      ['where did you get that jacket', 'thrifted it last week!', 'I can take you there sometime', "I'm free on sunday 👀"],
+      ['happy birthday!! 🎂', 'aww thank you', 'come over later, there is way too much cake', 'on my way'],
+    ],
+    inbox: [
+      ['Sent you a reel', 'see you there!', 'Liked a message'],
+      ['wait, is this you?? 😂', 'Sent a photo', 'ok sounds good'],
+      ['Replied to your story', 'haha no way', 'Sent a voice message'],
+      ['are you free tomorrow?', 'thanks again!', 'Sent a post'],
+      ['just landed!', 'let me check and get back to you', 'Reacted ❤️ to your message'],
+    ],
+    discord: [
+      ['anyone up for ranked tonight?', "I'm in after 8"],
+      ['movie night on friday?', 'only if I get to pick this time'],
+      ['who broke the build', "it wasn't me this time, promise"],
+      ['new patch notes are out', 'they finally fixed the lag'],
+      ['what is everyone listening to?', 'same album on repeat all week'],
+    ],
+    x: [
+      ['shipping the new homepage today 🚀', 'this looks so clean, congrats on the launch'],
+      ['finally finished my first marathon', 'huge!! how are your legs feeling'],
+      ['what should I read next?', 'anything by Ursula K. Le Guin, trust me'],
+      ['made fresh pasta from scratch tonight', 'ok we need the recipe'],
+      ['took the long way home for this sunset', 'wow, the colors in this are unreal'],
+    ],
+  };
+  const picked = {};
+  function shuffleTexts(){
+    for (const [k, sets] of Object.entries(TEXTS)){
+      const others = sets.filter(s => s !== picked[k]); // never the same one twice in a row
+      picked[k] = others[Math.floor(Math.random() * others.length)];
+    }
+    $$('[data-t]').forEach(n => { const [k, i] = n.dataset.t.split('.'); n.textContent = picked[k][i]; });
+  }
+  $('#shuffle').addEventListener('click', shuffleTexts);
+  shuffleTexts();
+
   // Card tabs (e.g. Discord Chat/Profile, Instagram DMs Chat/Inbox): each switches panes inside its own card
   $('#stage').addEventListener('click', e => {
     const tab = e.target.closest('.mtabs button'); if (!tab) return;

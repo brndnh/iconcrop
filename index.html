@@ -44,7 +44,6 @@
 
         <div class="field" id="recentWrap" hidden><span>Recent Images</span>
           <div class="recent" id="recent" role="group" aria-label="Recent images"></div>
-          <small>Your last 5, each with its own edit history. Saved only in this browser.</small>
         </div>
       </div>
 
@@ -72,7 +71,6 @@
             <button type="button" class="sw" data-v="#000000" style="background:#000000" aria-label="Black"></button>
             <label class="sw sw-custom" id="customWrap" aria-label="Custom Colour"><input type="color" id="custom" value="#2F5BEA"></label>
           </div>
-          <small>Fills in behind transparent PNGs.</small>
         </div>
 
         <div class="pair">
@@ -93,8 +91,6 @@
           <p>Drop an image on the crop area or paste one with Cmd/Ctrl + V.
             Click the crop area to nudge with the arrow keys (Shift for bigger steps) and fine-tune zoom with + / −.
             Cmd/Ctrl + Z to undo, add Shift to redo.</p>
-          <p>The handle shows on Instagram, on X as @handle and as your Discord username.
-            The bio is capped at 150 characters, Instagram's limit.</p>
         </details>
       </div>
     </div>
@@ -114,6 +110,7 @@
       </div>
       <label class="check"><input type="checkbox" id="gray"> Grayscale</label>
       <label class="check"><input type="checkbox" id="square"> Square Avatars</label>
+      <button class="btn" id="shuffle" type="button" aria-label="Shuffle sample messages" title="Shuffle sample messages">Shuffle</button>
     </div>
 
     <div class="stage" id="stage" data-mode="dark">
@@ -165,15 +162,15 @@
             </div>
             <div class="igd-chat">
               <p class="igd-time">Today 10:42 AM</p>
-              <p class="igd-b out">love the new profile pic!</p>
+              <p class="igd-b out" data-t="dm.0">love the new profile pic!</p>
               <div class="igd-in">
                 <img data-av class="av r-circle" style="--s:28px" alt="">
                 <div>
-                  <p class="igd-b">thank you!!</p>
-                  <p class="igd-b">took forever to get the crop right 😅</p>
+                  <p class="igd-b" data-t="dm.1">thank you!!</p>
+                  <p class="igd-b" data-t="dm.2">took forever to get the crop right 😅</p>
                 </div>
               </div>
-              <p class="igd-b out">worth it, looks great</p>
+              <p class="igd-b out" data-t="dm.3">worth it, looks great</p>
               <p class="igd-seen">Seen</p>
             </div>
             <div class="igd-input">Message...</div>
@@ -182,16 +179,16 @@
             <p class="ig-h">Messages</p>
             <div class="igd-row unread">
               <span class="igd-av"><img data-av class="av r-circle" style="--s:56px" alt=""><span class="igd-on" role="img" aria-label="Active now"></span></span>
-              <div class="igd-who"><b data-name></b><span>Sent you a reel · 2m</span></div>
+              <div class="igd-who"><b data-name></b><span><span data-t="inbox.0">Sent you a reel</span> · 2m</span></div>
               <span class="igd-dot" role="img" aria-label="Unread"></span>
             </div>
             <div class="igd-row">
               <span class="def def-person def-ig" style="--s:56px" role="img" aria-label="Jane Doe"></span>
-              <div class="igd-who"><b>Jane Doe</b><span>see you there! · 1h</span></div>
+              <div class="igd-who"><b>Jane Doe</b><span><span data-t="inbox.1">see you there!</span> · 1h</span></div>
             </div>
             <div class="igd-row">
               <span class="def def-person def-ig" style="--s:56px" role="img" aria-label="John Doe"></span>
-              <div class="igd-who"><b>John Doe</b><span>Liked a message · 5h</span></div>
+              <div class="igd-who"><b>John Doe</b><span><span data-t="inbox.2">Liked a message</span> · 5h</span></div>
             </div>
            </div>
           </div>
@@ -204,14 +201,14 @@
               <span class="badged"><img data-av class="av r-circle" style="--s:40px" alt=""><span class="app ig-app"></span></span>
               <div class="n-body">
                 <div class="n-top"><strong data-handle></strong><span>now</span></div>
-                <div class="n-text">Sent you a reel</div>
+                <div class="n-text" data-t="inbox.0">Sent you a reel</div>
               </div>
             </div>
             <div class="notif" data-platform="discord">
               <span class="badged"><img data-av class="av r-circle" style="--s:40px" alt=""><span class="app dc-app"></span></span>
               <div class="n-body">
                 <div class="n-top"><strong data-name></strong><span>2m ago</span></div>
-                <div class="n-text">#general: anyone up for ranked tonight?</div>
+                <div class="n-text">#general: <span data-t="discord.0">anyone up for ranked tonight?</span></div>
               </div>
             </div>
             <div class="notif" data-platform="x">
@@ -284,15 +281,15 @@
               <img data-av class="av r-circle" style="--s:40px" alt="">
               <div class="dc-body">
                 <div class="dc-top"><b data-name></b><span>Today at 10:42 AM</span></div>
-                <div>anyone up for ranked tonight?</div>
+                <div data-t="discord.0">anyone up for ranked tonight?</div>
               </div>
             </div>
             <div class="dc-msg hl">
               <span class="def def-dc" style="--s:40px" role="img" aria-label="John Doe"></span>
               <div class="dc-body">
-                <div class="dc-reply"><img data-av class="av r-circle" style="--s:16px" alt=""><b data-name></b> anyone up for ranked tonight?</div>
+                <div class="dc-reply"><img data-av class="av r-circle" style="--s:16px" alt=""><b data-name></b> <span data-t="discord.0">anyone up for ranked tonight?</span></div>
                 <div class="dc-top"><b>John Doe</b><span>Today at 10:44 AM</span></div>
-                <div><span class="dc-at">@<span data-name></span></span> I'm in after 8</div>
+                <div><span class="dc-at">@<span data-name></span></span> <span data-t="discord.1">I'm in after 8</span></div>
               </div>
             </div>
             <div class="dc-toast">
@@ -330,7 +327,7 @@
               <div class="x-body">
                 <div class="x-avs"><img data-av class="av r-circle" style="--s:32px" alt=""><span class="def def-person def-x" style="--s:32px" role="img" aria-label="Jane Doe"></span></div>
                 <p><b data-name></b> and Jane Doe liked your post</p>
-                <p class="x-q">shipping the new homepage today 🚀</p>
+                <p class="x-q" data-t="x.0">shipping the new homepage today 🚀</p>
               </div>
             </div>
             <div class="x-row">
@@ -338,7 +335,7 @@
               <div class="x-body">
                 <div class="x-top"><b data-name></b><span>@<span data-handle></span> · 2h</span></div>
                 <p class="x-to">Replying to <i>@you</i></p>
-                <p>this looks so clean, congrats on the launch</p>
+                <p data-t="x.1">this looks so clean, congrats on the launch</p>
               </div>
             </div>
            </div>
